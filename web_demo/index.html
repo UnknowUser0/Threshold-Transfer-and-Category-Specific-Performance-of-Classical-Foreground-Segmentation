@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classical Foreground Segmentation — Frozen Thresholds Demo</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --muted:#5d6b7c; --line:#dde2e8; --accent:#1f5fbf; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:980px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:1.5rem; margin:0 0 6px; }
+  p.lead { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; flex-wrap:wrap; gap:14px; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; font-weight:600; font-size:.85rem; }
+  select,input[type=range],input[type=file] { font:inherit; }
+  select { padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:#fff; min-width:240px; }
+  button { font:inherit; font-weight:600; padding:8px 16px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .panels { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .panels figure { margin:0; }
+  .panels figcaption { font-size:.78rem; color:var(--muted); text-align:center; margin-top:3px; }
+  canvas { width:100%; height:auto; background:#000; border-radius:6px; display:block; }
+  #status { color:var(--muted); font-size:.9rem; min-height:1.4em; margin-top:10px; }
+  #bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:8px; }
+  #bar i { display:block; height:100%; width:0; background:var(--accent); }
+  details { color:var(--muted); font-size:.88rem; }
+  details summary { cursor:pointer; color:var(--ink); font-weight:600; }
+  code { background:#eef1f5; padding:1px 5px; border-radius:4px; font-size:.85em; }
+  video { display:none; }
+  @media (max-width:640px){ .panels{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<main>
+  <h1>Classical foreground segmentation — frozen thresholds</h1>
+  <p class="lead">Runs entirely in your browser (OpenCV.js). Your video is never uploaded. Companion demo to the research package
+    <a href="https://huggingface.co/skyxserver/cdnet2014-classical-foreground-segmentation">skyxserver/cdnet2014-classical-foreground-segmentation</a>.</p>
+
+  <div class="card">
+    <div class="row">
+      <label>Video file <input id="file" type="file" accept="video/*"></label>
+      <button id="sample" class="secondary" type="button">Use synthetic sample</button>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <label>Method
+        <select id="method">
+          <option value="mog2">MOG2 (varThreshold = 25)</option>
+          <option value="frame_diff">Frame difference (threshold = 5)</option>
+          <option value="farneback">Farneback optical flow (1.0 px)</option>
+        </select>
+      </label>
+      <label>Max frames: <span id="nfLabel">150</span>
+        <input id="nf" type="range" min="30" max="300" step="10" value="150">
+      </label>
+      <button id="run" type="button" disabled>Loading OpenCV…</button>
+      <button id="stop" class="secondary" type="button" disabled>Stop</button>
+    </div>
+    <div id="bar"><i></i></div>
+    <div id="status">Loading OpenCV.js (≈13 MB, cached after the first visit)…</div>
+  </div>
+
+  <div class="card">
+    <div class="panels">
+      <figure><canvas id="cIn"></canvas><figcaption>Input (320 px width)</figcaption></figure>
+      <figure><canvas id="cOv"></canvas><figcaption>Overlay</figcaption></figure>
+      <figure><canvas id="cMask"></canvas><figcaption>Foreground mask</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>What this does, and what it does not</summary>
+      <p>Pipeline, as in the study: Gaussian blur 5×5 → method-specific score with a fixed threshold → morphological open (3×3 ellipse) then close (7×7 ellipse).
+        Frames are resized to 320 px width because the thresholds were tuned at that scale. MOG2 uses history 500, shadows detected then discarded.</p>
+      <ul>
+        <li><b>KNN is not available here.</b> The OpenCV.js build does not include <code>BackgroundSubtractorKNN</code>. KNN is available in the Python package.</li>
+        <li>Frames are processed as the browser plays the video, so a slow device may skip frames. Results are therefore illustrative, not a reproduction of the paper's numbers.</li>
+        <li>The first frames are background-model warm-up; early masks are unreliable.</li>
+        <li>Works best with a static camera. PTZ and heavy camera motion are documented failure cases.</li>
+        <li>Performance on CDnet2014 does not guarantee the same quality on your video.</li>
+        <li>The sample clip is synthetic (moving rectangles on a noisy gradient), not CDnet2014 data.</li>
+      </ul>
+    </details>
+  </div>
+</main>
+
+<video id="vid" muted playsinline preload="auto"></video>
+<script src="app.js"></script>
+</body>
+</html>
